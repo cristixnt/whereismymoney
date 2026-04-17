@@ -15,6 +15,7 @@ export default function Bills() {
   const [newTitle, setNewTitle] = useState('');
   const [newAmount, setNewAmount] = useState('');
   const [newDate, setNewDate] = useState('');
+  const [billDeleteConfirmId, setBillDeleteConfirmId] = useState<string | null>(null);
 
   // Recurring Services state
   const [showAddServiceForm, setShowAddServiceForm] = useState(false);
@@ -155,6 +156,75 @@ export default function Bills() {
     }
   };
 
+  const handlePayRecurringService = async (service: { id: string; title: string; amount: number; due_date: string; _tag?: string }) => {
+    if (!supabase) return;
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error('Not authenticated');
+
+      // Find the original service to get its tag/frequency
+      const originalId = service.id.replace('svc-', '');
+      const original = recurringServices.find((s) => String(s.id) === originalId);
+      const tag = original?.tag || 'Monthly';
+
+      // 1. Log a transaction for this payment
+      const { error: txError } = await supabase.from('transactions').insert({
+        user_id: user.id,
+        title: service.title,
+        amount: service.amount,
+        type: 'expense',
+        category: 'Bills',
+        status: 'completed',
+      });
+      if (txError) throw txError;
+
+      // 2. Advance next_payment_date based on frequency
+      const current = new Date(service.due_date);
+      let next: Date;
+      if (tag === 'Weekly') {
+        next = new Date(current);
+        next.setDate(current.getDate() + 7);
+      } else if (tag === 'Annual') {
+        next = new Date(current);
+        next.setFullYear(current.getFullYear() + 1);
+      } else {
+        // Monthly / Family Plan → +1 month
+        next = new Date(current);
+        next.setMonth(current.getMonth() + 1);
+      }
+      const nextStr = next.toISOString().split('T')[0];
+
+      const { error: updateError } = await supabase
+        .from('recurring_services')
+        .update({ next_payment_date: nextStr })
+        .eq('id', originalId);
+      if (updateError) throw updateError;
+
+      toast.success(`${service.title} paid! Next payment: ${next.toLocaleDateString()}`);
+      fetchRecurringServices();
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to pay service');
+    }
+  };
+
+  const handleDeleteBill = async (bill: any) => {
+    if (!supabase) return;
+    try {
+      // If it was paid, also delete the linked transaction
+      if (bill.transaction_id) {
+        const { error: txError } = await supabase.from('transactions').delete().eq('id', bill.transaction_id);
+        if (txError) throw txError;
+      }
+      const { error } = await supabase.from('bills').delete().eq('id', bill.id);
+      if (error) throw error;
+      toast.success('Bill deleted');
+      setBillDeleteConfirmId(null);
+      fetchBills();
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to delete bill');
+    }
+  };
+
   const handleRevertPaid = async (bill: any) => {
     if (!supabase) return;
     try {
@@ -269,6 +339,33 @@ export default function Bills() {
   };
 
   const totalUnpaid = bills.filter(b => !b.is_paid).reduce((acc, b) => acc + Number(b.amount), 0);
+
+  // ─── Upcoming Bills: merge regular bills + recurring services due from today ───
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const upcomingFromServices = recurringServices
+    .filter((s) => {
+      const payDate = new Date(s.next_payment_date);
+      payDate.setHours(0, 0, 0, 0);
+      return payDate >= today; // solo fechas presentes o futuras
+    })
+    .map((s) => ({
+      id: `svc-${s.id}`,
+      title: s.title,
+      amount: s.amount,
+      due_date: s.next_payment_date,
+      is_paid: false,
+      _type: 'recurring' as const,
+      _icon: s.icon,
+      _tag: s.tag,
+    }));
+
+  const upcomingFromBills = bills.map((b) => ({ ...b, _type: 'bill' as const }));
+
+  const allUpcoming = [...upcomingFromBills, ...upcomingFromServices].sort(
+    (a, b) => new Date(a.due_date).getTime() - new Date(b.due_date).getTime()
+  );
 
   return (
     <div className="space-y-10">
@@ -485,48 +582,118 @@ export default function Bills() {
             <div className="divide-y divide-white/5">
               {loading ? (
                 <div className="p-5 text-center text-on-surface-variant text-sm">Loading bills...</div>
-              ) : bills.length === 0 ? (
-                <div className="p-5 text-center text-on-surface-variant text-sm">No bills found. Add one above.</div>
+              ) : allUpcoming.length === 0 ? (
+                <div className="p-5 text-center text-on-surface-variant text-sm">No upcoming bills found.</div>
               ) : (
-                bills.map((bill) => {
-                  const isOverdue = new Date(bill.due_date) < new Date() && !bill.is_paid;
-                  const status = bill.is_paid ? 'Paid' : (isOverdue ? 'Overdue' : 'Pending');
-                  const statusColor = bill.is_paid ? 'text-secondary' : (isOverdue ? 'text-error' : 'text-on-surface-variant');
-                  const dotColor = bill.is_paid ? 'bg-secondary shadow-[0_0_8px_#62fae3]' : (isOverdue ? 'bg-error animate-pulse shadow-[0_0_8px_#ff6e84]' : 'bg-on-surface-variant/30');
-                  const containerBg = bill.is_paid ? 'bg-surface-container-low' : (isOverdue ? 'bg-error-container/10 border-l-4 border-error' : 'bg-surface-container-low');
+                allUpcoming.map((item) => {
+                  const isRecurring = item._type === 'recurring';
+                  const isOverdue = new Date(item.due_date) < today && !item.is_paid && !isRecurring;
+                  const isDueToday = new Date(item.due_date).toDateString() === today.toDateString();
+
+                  const status = item.is_paid
+                    ? 'Paid'
+                    : isRecurring
+                    ? isDueToday ? 'Due Today' : 'Upcoming'
+                    : isOverdue ? 'Overdue' : 'Pending';
+
+                  const statusColor = item.is_paid
+                    ? 'text-secondary'
+                    : isRecurring
+                    ? isDueToday ? 'text-error' : 'text-primary'
+                    : isOverdue ? 'text-error' : 'text-on-surface-variant';
+
+                  const dotColor = item.is_paid
+                    ? 'bg-secondary shadow-[0_0_8px_#62fae3]'
+                    : isRecurring
+                    ? isDueToday ? 'bg-error animate-pulse shadow-[0_0_8px_#ff6e84]' : 'bg-primary/60'
+                    : isOverdue ? 'bg-error animate-pulse shadow-[0_0_8px_#ff6e84]' : 'bg-on-surface-variant/30';
+
+                  const containerBg = item.is_paid
+                    ? 'bg-surface-container-low'
+                    : isRecurring
+                    ? isDueToday ? 'bg-error-container/10 border-l-4 border-primary' : 'bg-primary/5 border-l-4 border-primary/30'
+                    : isOverdue ? 'bg-error-container/10 border-l-4 border-error' : 'bg-surface-container-low';
+
+                  const RecurringIcon = isRecurring ? (serviceIconMap[item._icon] || Film) : null;
+                  const recurringStyle = isRecurring ? (serviceColorMap[item._icon] || { color: 'text-primary', bg: 'bg-primary-container/20' }) : null;
 
                   return (
-                    <div key={bill.id} className={`p-5 tonal-shift hover:bg-surface-container-high transition-colors ${containerBg}`}>
+                    <div key={item.id} className={`p-5 tonal-shift hover:bg-surface-container-high transition-colors ${containerBg}`}>
                       <div className="flex justify-between items-center mb-3">
                         <div className="flex items-center gap-3">
-                          <div className={`w-2 h-2 rounded-full ${dotColor}`}></div>
+                          {isRecurring && RecurringIcon && (
+                            <div className={`w-6 h-6 rounded-lg ${recurringStyle!.bg} flex items-center justify-center ${recurringStyle!.color}`}>
+                              <RecurringIcon size={14} />
+                            </div>
+                          )}
+                          {!isRecurring && <div className={`w-2 h-2 rounded-full ${dotColor}`}></div>}
                           <span className={`font-label text-[10px] font-bold uppercase tracking-widest ${statusColor}`}>{status}</span>
+                          {isRecurring && (
+                            <span className="font-label text-[9px] bg-primary/10 text-primary px-1.5 py-0.5 rounded-full uppercase tracking-wide">
+                              {item._tag}
+                            </span>
+                          )}
                         </div>
-                        <span className={`font-headline font-bold ${isOverdue ? 'text-error' : 'text-white'}`}>{formatCurrency(bill.amount)}</span>
+                        <span className={`font-headline font-bold ${isOverdue ? 'text-error' : 'text-white'}`}>{formatCurrency(item.amount)}</span>
                       </div>
                       <div className="flex items-center justify-between">
                         <div>
-                          <p className="font-body font-semibold text-on-surface text-sm">{bill.title}</p>
-                          <p className="text-on-surface-variant text-[10px]">Due: {new Date(bill.due_date).toLocaleDateString()}</p>
+                          <p className="font-body font-semibold text-on-surface text-sm">{item.title}</p>
+                          <p className="text-on-surface-variant text-[10px]">
+                            {isRecurring ? 'Next payment' : 'Due'}: {new Date(item.due_date).toLocaleDateString()}
+                          </p>
                         </div>
-                        <div className="flex gap-2">
-                          {!bill.is_paid && (
+                        <div className="flex gap-2 items-center">
+                          {!isRecurring && (
+                            billDeleteConfirmId === item.id ? (
+                              <div className="flex items-center gap-1.5 bg-error-container/20 px-2 py-1 rounded-lg border border-error/20">
+                                <span className="text-[9px] font-bold text-error uppercase">Delete?</span>
+                                <button type="button" onClick={() => handleDeleteBill(item)} className="text-[9px] bg-error text-white px-2 py-0.5 rounded font-bold">Yes</button>
+                                <button type="button" onClick={() => setBillDeleteConfirmId(null)} className="text-[9px] bg-surface-variant text-white px-2 py-0.5 rounded font-bold">No</button>
+                              </div>
+                            ) : (
+                              <button
+                                onClick={() => setBillDeleteConfirmId(item.id)}
+                                className="w-8 h-8 rounded-lg bg-surface-variant flex items-center justify-center text-on-surface-variant hover:text-error hover:bg-error-container/20 transition-colors"
+                                title="Delete Bill"
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            )
+                          )}
+                          {!item.is_paid && !isRecurring && (
                             <>
                               <button onClick={handleRemindMe} className="w-8 h-8 rounded-lg bg-surface-variant flex items-center justify-center text-on-surface-variant hover:text-white hover:bg-surface-container-highest transition-colors" title="Remind Me">
                                 <Bell size={14} />
                               </button>
-                              <button onClick={() => handleMarkAsPaid(bill)} className="bg-primary text-on-primary font-bold text-xs px-3 py-1.5 rounded-lg hover:opacity-90 active:scale-95 transition-all">
+                              <button onClick={() => handleMarkAsPaid(item as any)} className="bg-primary text-on-primary font-bold text-xs px-3 py-1.5 rounded-lg hover:opacity-90 active:scale-95 transition-all">
                                 Pay
                               </button>
                             </>
                           )}
-                          {bill.is_paid && (
+                          {isRecurring && (
+                            <button
+                              onClick={() => handlePayRecurringService(item as any)}
+                              className="bg-primary text-on-primary font-bold text-xs px-3 py-1.5 rounded-lg hover:opacity-90 active:scale-95 transition-all"
+                            >
+                              Pay
+                            </button>
+                          )}
+                          {item.is_paid && !isRecurring && (
                             <div className="flex items-center gap-2">
-                              <button onClick={() => handleRevertPaid(bill)} className="text-on-surface-variant hover:text-white text-xs underline decoration-1 underline-offset-2 transition-colors">
+                              <button onClick={() => handleRevertPaid(item as any)} className="text-on-surface-variant hover:text-white text-xs underline decoration-1 underline-offset-2 transition-colors">
                                 Revert
                               </button>
                               <CheckCircle2 className={statusColor} size={20} />
                             </div>
+                          )}
+                          {isRecurring && (
+                            <button
+                              onClick={() => openEditService(recurringServices.find(s => `svc-${s.id}` === item.id))}
+                              className="text-primary text-xs font-bold uppercase tracking-tighter hover:underline"
+                            >
+                              Edit
+                            </button>
                           )}
                         </div>
                       </div>
