@@ -1,3 +1,4 @@
+import React from 'react';
 import { Film, Music, Dumbbell, PenTool, CheckCircle2, Bell, Trash2, ShoppingCart, Home as HomeIcon, Car, Utensils, Plane, Pill, Briefcase } from 'lucide-react';
 import { formatCurrency } from '../lib/formatters';
 
@@ -43,6 +44,7 @@ export interface UpcomingBillData {
 }
 
 export interface UpcomingBillItemProps {
+  key?: React.Key;
   item: UpcomingBillData;
   /** Compact mode hides action buttons (used in Home sidebar) */
   compact?: boolean;
