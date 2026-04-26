@@ -51,3 +51,9 @@ body {
   overflow-x: hidden;
   color-scheme: dark;
 }
+
+.bebas-neue-regular {
+  font-family: "Bebas Neue", sans-serif;
+  font-weight: 400;
+  font-style: italic;
+}

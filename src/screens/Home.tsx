@@ -4,6 +4,7 @@ import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
 import { supabase } from '../lib/supabase';
 import toast from 'react-hot-toast';
 import { formatCurrency, formatCurrencyWithSign } from '../lib/formatters';
+import UpcomingBillItem from '../components/UpcomingBillItem';
 
 const CustomTooltip = ({ active, payload }: any) => {
   if (active && payload && payload.length) {
@@ -112,13 +113,47 @@ export default function Home({ onEditTransaction }: { onEditTransaction?: (trans
       setIncome(totalInc);
       setExpenses(totalExp);
 
-      // Get Upcoming Bills
+      // Get Upcoming Bills (from bills table + recurring_services)
+      const now = new Date();
+      now.setHours(0, 0, 0, 0);
+
       const { data: billsData } = await supabase.from('bills')
         .select('*')
         .eq('is_paid', false)
-        .order('due_date', { ascending: true })
-        .limit(3);
-      setUpcomingBills(billsData || []);
+        .order('due_date', { ascending: true });
+
+      const { data: servicesData } = await supabase.from('recurring_services')
+        .select('*')
+        .order('next_payment_date', { ascending: true });
+
+      const fromBills = (billsData || []).map((b: any) => ({
+        id: b.id,
+        title: b.title,
+        amount: b.amount,
+        due_date: b.due_date,
+        _type: 'bill' as const,
+      }));
+
+      const fromServices = (servicesData || [])
+        .filter((s: any) => {
+          const payDate = new Date(s.next_payment_date);
+          payDate.setHours(0, 0, 0, 0);
+          return payDate >= now;
+        })
+        .map((s: any) => ({
+          id: `svc-${s.id}`,
+          title: s.title,
+          amount: s.amount,
+          due_date: s.next_payment_date,
+          _type: 'recurring' as const,
+          _tag: s.tag,
+        }));
+
+      const allUpcoming = [...fromBills, ...fromServices]
+        .sort((a, b) => new Date(a.due_date).getTime() - new Date(b.due_date).getTime())
+        .slice(0, 5);
+
+      setUpcomingBills(allUpcoming);
 
       // Get Budgets
       const { data: budgetsData } = await supabase.from('budgets')
@@ -287,15 +322,9 @@ export default function Home({ onEditTransaction }: { onEditTransaction?: (trans
               <h3 className="font-headline font-bold text-lg text-white">Upcoming Bills</h3>
               <Calendar className="text-secondary" size={20} />
             </div>
-            <div className="space-y-3">
+            <div className="divide-y divide-white/5 flex flex-col gap-4">
               {upcomingBills.length > 0 ? upcomingBills.map(bill => (
-                <div key={bill.id} className="flex justify-between items-center bg-surface-container-high/50 p-3 rounded-lg border border-white/5">
-                  <div>
-                    <p className="text-white font-bold text-sm">{bill.title}</p>
-                    <p className="text-error-dim text-xs font-semibold">{new Date(bill.due_date).toLocaleDateString()}</p>
-                  </div>
-                  <span className="text-white font-bold">{formatCurrency(bill.amount)}</span>
-                </div>
+                <UpcomingBillItem key={bill.id} item={bill} compact />
               )) : (
                 <p className="text-on-surface-variant text-sm text-center py-2">No upcoming bills!</p>
               )}
@@ -390,7 +419,7 @@ export default function Home({ onEditTransaction }: { onEditTransaction?: (trans
             </div>
           </div>
 
-          <div className="space-y-3 bg-surface-container-lowest/20 rounded-xl">
+          <div className="space-y-4 rounded-xl">
             {loading ? (
               <div className="p-8 text-center text-on-surface-variant">Loading transactions...</div>
             ) : filteredTransactions.length === 0 ? (
