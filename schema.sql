@@ -53,11 +53,23 @@ CREATE TABLE IF NOT EXISTS recurring_services (
   created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
+-- Create categories table
+CREATE TABLE IF NOT EXISTS categories (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  type TEXT NOT NULL CHECK (type IN ('income', 'expense')),
+  icon TEXT DEFAULT 'ShoppingBag',
+  color TEXT DEFAULT '#9fa7ff',
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
 -- Enable Row Level Security
 ALTER TABLE transactions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE budgets ENABLE ROW LEVEL SECURITY;
 ALTER TABLE bills ENABLE ROW LEVEL SECURITY;
 ALTER TABLE recurring_services ENABLE ROW LEVEL SECURITY;
+ALTER TABLE categories ENABLE ROW LEVEL SECURITY;
 
 -- Create policies
 CREATE POLICY "Users can view their own transactions" ON transactions FOR SELECT USING (auth.uid() = user_id);
@@ -79,3 +91,8 @@ CREATE POLICY "Users can view their own recurring_services" ON recurring_service
 CREATE POLICY "Users can insert their own recurring_services" ON recurring_services FOR INSERT WITH CHECK (auth.uid() = user_id);
 CREATE POLICY "Users can update their own recurring_services" ON recurring_services FOR UPDATE USING (auth.uid() = user_id);
 CREATE POLICY "Users can delete their own recurring_services" ON recurring_services FOR DELETE USING (auth.uid() = user_id);
+
+CREATE POLICY "Users can view their own categories" ON categories FOR SELECT USING (auth.uid() = user_id);
+CREATE POLICY "Users can insert their own categories" ON categories FOR INSERT WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "Users can update their own categories" ON categories FOR UPDATE USING (auth.uid() = user_id);
+CREATE POLICY "Users can delete their own categories" ON categories FOR DELETE USING (auth.uid() = user_id);

@@ -4,8 +4,9 @@ import { supabase } from '../lib/supabase';
 import toast from 'react-hot-toast';
 import { getCurrencySymbol, getLocaleSeparators } from '../lib/formatters';
 import { NumericFormat } from 'react-number-format';
+import { getIconComponent } from './Categories';
 
-export default function AddTransaction({ onCancel, transactionToEdit }: { onCancel: () => void, transactionToEdit?: any }) {
+export default function AddTransaction({ onCancel, transactionToEdit, setCurrentTab }: { onCancel: () => void, transactionToEdit?: any, setCurrentTab?: (tab: string) => void }) {
   const [type, setType] = useState<'expense' | 'income'>('expense');
   const [amount, setAmount] = useState('');
   const [category, setCategory] = useState('Food & Dining');
@@ -15,8 +16,13 @@ export default function AddTransaction({ onCancel, transactionToEdit }: { onCanc
   const [status, setStatus] = useState<'completed' | 'pending' | 'failed'>('completed');
   const [loading, setLoading] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [dbCategories, setDbCategories] = useState<any[]>([]);
 
   const { thousandSeparator, decimalSeparator } = getLocaleSeparators();
+
+  useEffect(() => {
+    fetchDbCategories();
+  }, []);
 
   useEffect(() => {
     if (transactionToEdit) {
@@ -34,23 +40,49 @@ export default function AddTransaction({ onCancel, transactionToEdit }: { onCanc
     }
   }, [transactionToEdit]);
 
-  const expenseCategories = [
+  const fetchDbCategories = async () => {
+    if (!supabase) return;
+    try {
+      const { data } = await supabase.from('categories').select('*').order('name', { ascending: true });
+      if (data && data.length > 0) {
+        setDbCategories(data);
+      }
+    } catch { /* fallback to hardcoded */ }
+  };
+
+  const defaultExpenseCategories = [
     { id: 'Food & Dining', label: 'Food', icon: Utensils, color: 'text-tertiary', hoverBg: 'group-hover:bg-tertiary/20', hoverBorder: 'group-hover:border-tertiary/40' },
     { id: 'Transport', label: 'Transport', icon: Car, color: 'text-error-dim', hoverBg: 'group-hover:bg-error-dim/20', hoverBorder: 'group-hover:border-error-dim/40' },
     { id: 'Shopping', label: 'Shopping', icon: ShoppingBag, color: 'text-indigo-400', hoverBg: 'group-hover:bg-indigo-500/20', hoverBorder: 'group-hover:border-indigo-500/40' },
     { id: 'Housing', label: 'Housing', icon: HomeIcon, color: 'text-primary', hoverBg: 'group-hover:bg-primary/20', hoverBorder: 'group-hover:border-primary/40' },
   ];
 
-  const incomeCategories = [
+  const defaultIncomeCategories = [
     { id: 'Salary', label: 'Salary', icon: Banknote, color: 'text-secondary', hoverBg: 'group-hover:bg-secondary/20', hoverBorder: 'group-hover:border-secondary/40' },
     { id: 'Business', label: 'Business', icon: Banknote, color: 'text-primary', hoverBg: 'group-hover:bg-primary/20', hoverBorder: 'group-hover:border-primary/40' },
   ];
 
-  const categories = type === 'expense' ? expenseCategories : incomeCategories;
+  // Merge defaults with DB categories (DB categories added after defaults, deduped)
+  const dbExpense = dbCategories.filter(c => c.type === 'expense');
+  const dbIncome = dbCategories.filter(c => c.type === 'income');
+
+  const defaultExpenseIds = new Set(defaultExpenseCategories.map(c => c.id));
+  const defaultIncomeIds = new Set(defaultIncomeCategories.map(c => c.id));
+
+  const extraExpense = dbExpense
+    .filter(c => !defaultExpenseIds.has(c.name))
+    .map(c => ({ id: c.name, label: c.name, icon: getIconComponent(c.icon), color: '', hexColor: c.color }));
+  const extraIncome = dbIncome
+    .filter(c => !defaultIncomeIds.has(c.name))
+    .map(c => ({ id: c.name, label: c.name, icon: getIconComponent(c.icon), color: '', hexColor: c.color }));
+
+  const categories = type === 'expense'
+    ? [...defaultExpenseCategories, ...extraExpense]
+    : [...defaultIncomeCategories, ...extraIncome];
 
   const handleTypeChange = (newType: 'expense' | 'income') => {
     setType(newType);
-    setCategory(newType === 'expense' ? 'Food & Dining' : 'Salary');
+    setCategory(newType === 'expense' ? defaultExpenseCategories[0].id : defaultIncomeCategories[0].id);
   };
 
   const handleAddTransaction = async () => {
@@ -185,10 +217,15 @@ export default function AddTransaction({ onCancel, transactionToEdit }: { onCanc
         <section>
           <div className="flex justify-between items-end mb-5">
             <h2 className="font-headline font-bold text-lg text-white">Category</h2>
-            <span className="font-label text-xs font-semibold text-primary cursor-pointer">View All</span>
+            <span 
+              onClick={() => setCurrentTab && setCurrentTab('categories')}
+              className="font-label text-xs font-semibold text-primary cursor-pointer hover:underline decoration-2 underline-offset-4 transition-all"
+            >
+              View All
+            </span>
           </div>
           <div className="grid grid-cols-4 gap-4">
-            {categories.map((cat) => {
+            {categories.map((cat: any) => {
               const Icon = cat.icon;
               const isSelected = category === cat.id;
               return (
@@ -197,8 +234,11 @@ export default function AddTransaction({ onCancel, transactionToEdit }: { onCanc
                   onClick={() => setCategory(cat.id)}
                   className={`group flex flex-col items-center gap-3`}
                 >
-                  <div className={`w-full aspect-square bg-surface-container-high/40 crystal-blur rounded-2xl flex items-center justify-center transition-all duration-300 ${cat.hoverBg} ${cat.hoverBorder} ${isSelected ? 'ring-2 ring-primary bg-primary/20' : 'ghost-border'}`}>
-                    <Icon className={cat.color} size={32} />
+                  <div 
+                    className={`w-full aspect-square bg-surface-container-high/40 crystal-blur rounded-2xl flex items-center justify-center transition-all duration-300 ${isSelected ? 'ring-2 ring-primary bg-primary/20' : 'ghost-border'} ${cat.hoverBg ? `${cat.hoverBg} ${cat.hoverBorder || ''}` : 'group-hover:bg-surface-container-highest'}`}
+                    style={cat.hexColor ? { color: cat.hexColor } : undefined}
+                  >
+                    <Icon className={cat.color || ''} size={32} />
                   </div>
                   <span className={`font-label text-xs font-medium transition-colors ${isSelected ? 'text-white' : 'text-on-surface-variant group-hover:text-white'}`}>{cat.label}</span>
                 </button>

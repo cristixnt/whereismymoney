@@ -24,6 +24,7 @@ export default function Budgets() {
   const [showAddForm, setShowAddForm] = useState(false);
   const [newCategory, setNewCategory] = useState('');
   const [newLimit, setNewLimit] = useState('');
+  const [dbCategories, setDbCategories] = useState<any[]>([]);
 
   const { thousandSeparator, decimalSeparator } = getLocaleSeparators();
 
@@ -45,6 +46,7 @@ export default function Budgets() {
 
   useEffect(() => {
     fetchBudgets();
+    fetchCategories();
   }, []);
 
   const fetchBudgets = async () => {
@@ -58,6 +60,14 @@ export default function Budgets() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const fetchCategories = async () => {
+    if (!supabase) return;
+    try {
+      const { data } = await supabase.from('categories').select('*').eq('type', 'expense').order('name', { ascending: true });
+      setDbCategories(data || []);
+    } catch { /* ignore */ }
   };
 
   const handleAddBudget = async (e: React.FormEvent) => {
@@ -132,13 +142,26 @@ export default function Budgets() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="block font-label text-xs font-bold uppercase tracking-widest text-on-surface-variant mb-2">Category</label>
-                <input 
-                  type="text" 
-                  value={newCategory}
-                  onChange={(e) => setNewCategory(e.target.value)}
-                  placeholder="e.g. Groceries"
-                  className="w-full bg-surface-container-high border border-outline-variant/30 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-primary/50"
-                />
+                {dbCategories.length > 0 ? (
+                  <select 
+                    value={newCategory}
+                    onChange={(e) => setNewCategory(e.target.value)}
+                    className="w-full bg-surface-container-high border border-outline-variant/30 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-primary/50"
+                  >
+                    <option value="" className="bg-surface-container-high">Select a category</option>
+                    {dbCategories.map((cat: any) => (
+                      <option key={cat.id} value={cat.name} className="bg-surface-container-high">{cat.name}</option>
+                    ))}
+                  </select>
+                ) : (
+                  <input 
+                    type="text" 
+                    value={newCategory}
+                    onChange={(e) => setNewCategory(e.target.value)}
+                    placeholder="e.g. Groceries"
+                    className="w-full bg-surface-container-high border border-outline-variant/30 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-primary/50"
+                  />
+                )}
               </div>
               <div>
                 <label className="block font-label text-xs font-bold uppercase tracking-widest text-on-surface-variant mb-2">Limit Amount</label>
@@ -248,7 +271,7 @@ export default function Budgets() {
             <div className="p-4 bg-surface-container-high rounded-full text-on-surface-variant group-hover:text-primary group-hover:bg-primary/10 transition-colors">
               <Plus size={32} />
             </div>
-            <span className="mt-4 font-headline font-bold text-on-surface-variant group-hover:text-white transition-colors">Add New Category</span>
+            <span className="mt-4 font-headline font-bold text-on-surface-variant group-hover:text-white transition-colors">Add Limit</span>
           </div>
         )}
       </div>

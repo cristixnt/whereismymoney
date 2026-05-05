@@ -10,6 +10,8 @@ import Home from './screens/Home';
 import Bills from './screens/Bills';
 import Budgets from './screens/Budgets';
 import AddTransaction from './screens/AddTransaction';
+import Transactions from './screens/Transactions';
+import Categories from './screens/Categories';
 import Login from './screens/Login';
 import Profile from './screens/Profile';
 import Landing from './screens/Landing';
@@ -79,10 +81,12 @@ export default function App() {
 
       {appState === 'app' && (
         <Layout currentTab={currentTab} setCurrentTab={setCurrentTab}>
-          {currentTab === 'home' && <Home onEditTransaction={handleEditTransaction} />}
+          {currentTab === 'home' && <Home onEditTransaction={handleEditTransaction} setCurrentTab={setCurrentTab} />}
           {currentTab === 'bills' && <Bills />}
           {currentTab === 'budgets' && <Budgets />}
-          {currentTab === 'add' && <AddTransaction onCancel={handleCancelAdd} transactionToEdit={editingTransaction} />}
+          {currentTab === 'add' && <AddTransaction onCancel={handleCancelAdd} transactionToEdit={editingTransaction} setCurrentTab={setCurrentTab} />}
+          {currentTab === 'transactions' && <Transactions onEditTransaction={handleEditTransaction} onBack={() => setCurrentTab('home')} />}
+          {currentTab === 'categories' && <Categories onBack={() => setCurrentTab('home')} />}
           {currentTab === 'profile' && <Profile onBack={() => setCurrentTab('home')} onLogout={() => {
             if (supabase) supabase.auth.signOut();
             setAppState('landing');
