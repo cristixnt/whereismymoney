@@ -16,6 +16,9 @@ import Login from './screens/Login';
 import Profile from './screens/Profile';
 import Landing from './screens/Landing';
 import { supabase } from './lib/supabase';
+import { PrivacyProvider } from './context/PrivacyContext';
+import { LanguageProvider } from './context/LanguageContext';
+import { clearUserSessionStorage } from './lib/formatters';
 
 export default function App() {
   const [appState, setAppState] = useState<'landing' | 'login' | 'app'>('landing');
@@ -44,9 +47,7 @@ export default function App() {
           }
           setAppState('app');
         } else {
-          localStorage.removeItem('user_currency');
-          localStorage.removeItem('user_avatar');
-          window.dispatchEvent(new Event('avatarUpdated'));
+          clearUserSessionStorage();
           setAppState('landing');
         }
       });
@@ -66,33 +67,62 @@ export default function App() {
   };
 
   return (
-    <>
-      <Toaster position="top-center" toastOptions={{ 
-        style: { background: '#1e1e24', color: '#fff', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.1)' } 
-      }} />
-      
-      {appState === 'landing' && (
-        <Landing onLogin={() => setAppState('login')} onGetStarted={() => setAppState('login')} />
-      )}
+    <LanguageProvider>
+      <PrivacyProvider>
+        <Toaster
+          position="top-center"
+          toastOptions={{
+            style: {
+              background: '#1e1e24',
+              color: '#fff',
+              borderRadius: '12px',
+              border: '1px solid rgba(255,255,255,0.1)',
+            },
+          }}
+        />
 
-      {appState === 'login' && (
-        <Login onLogin={() => setAppState('app')} onBack={() => setAppState('landing')} />
-      )}
+        {appState === 'landing' && (
+          <Landing onLogin={() => setAppState('login')} onGetStarted={() => setAppState('login')} />
+        )}
 
-      {appState === 'app' && (
-        <Layout currentTab={currentTab} setCurrentTab={setCurrentTab}>
-          {currentTab === 'home' && <Home onEditTransaction={handleEditTransaction} setCurrentTab={setCurrentTab} />}
-          {currentTab === 'bills' && <Bills />}
-          {currentTab === 'budgets' && <Budgets />}
-          {currentTab === 'add' && <AddTransaction onCancel={handleCancelAdd} transactionToEdit={editingTransaction} setCurrentTab={setCurrentTab} />}
-          {currentTab === 'transactions' && <Transactions onEditTransaction={handleEditTransaction} onBack={() => setCurrentTab('home')} />}
-          {currentTab === 'categories' && <Categories onBack={() => setCurrentTab('home')} />}
-          {currentTab === 'profile' && <Profile onBack={() => setCurrentTab('home')} onLogout={() => {
-            if (supabase) supabase.auth.signOut();
-            setAppState('landing');
-          }} />}
-        </Layout>
-      )}
-    </>
+        {appState === 'login' && (
+          <Login onLogin={() => setAppState('app')} onBack={() => setAppState('landing')} />
+        )}
+
+        {appState === 'app' && (
+          <Layout currentTab={currentTab} setCurrentTab={setCurrentTab}>
+            {currentTab === 'home' && (
+              <Home onEditTransaction={handleEditTransaction} setCurrentTab={setCurrentTab} />
+            )}
+            {currentTab === 'bills' && <Bills />}
+            {currentTab === 'budgets' && <Budgets />}
+            {currentTab === 'add' && (
+              <AddTransaction
+                onCancel={handleCancelAdd}
+                transactionToEdit={editingTransaction}
+                setCurrentTab={setCurrentTab}
+              />
+            )}
+            {currentTab === 'transactions' && (
+              <Transactions
+                onEditTransaction={handleEditTransaction}
+                onBack={() => setCurrentTab('home')}
+              />
+            )}
+            {currentTab === 'categories' && <Categories onBack={() => setCurrentTab('home')} />}
+            {currentTab === 'profile' && (
+              <Profile
+                onBack={() => setCurrentTab('home')}
+                onLogout={() => {
+                  clearUserSessionStorage();
+                  if (supabase) supabase.auth.signOut();
+                  setAppState('landing');
+                }}
+              />
+            )}
+          </Layout>
+        )}
+      </PrivacyProvider>
+    </LanguageProvider>
   );
 }

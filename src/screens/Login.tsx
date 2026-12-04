@@ -1,10 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { Mail, Lock, ArrowRight, ArrowLeft, User, Check } from 'lucide-react';
+import { Mail, Lock, ArrowRight, ArrowLeft, User, Check, Globe } from 'lucide-react';
 import { Logo } from '../components/Logo';
 import { supabase } from '../lib/supabase';
 import toast from 'react-hot-toast';
+import { useLanguage } from '../context/LanguageContext';
 
 export default function Login({ onLogin, onBack }: { onLogin: () => void, onBack: () => void }) {
+  const { language, toggleLanguage, t } = useLanguage();
+
   const [isSignUp, setIsSignUp] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -50,8 +53,8 @@ export default function Login({ onLogin, onBack }: { onLogin: () => void, onBack
         });
         
         if (error) throw error;
-        toast.success('Account created successfully! Welcome to Luminous.');
-        onLogin(); // Redirect to home
+        toast.success('Account created successfully!');
+        onLogin();
       } else {
         const { error } = await supabase.auth.signInWithPassword({
           email,
@@ -59,8 +62,8 @@ export default function Login({ onLogin, onBack }: { onLogin: () => void, onBack
         });
 
         if (error) throw error;
-        toast.success('Welcome back!');
-        onLogin(); // Redirect to home
+        toast.success(t('login.welcomeBack'));
+        onLogin();
       }
     } catch (error: any) {
       toast.error(error.message || 'An error occurred');
@@ -76,10 +79,21 @@ export default function Login({ onLogin, onBack }: { onLogin: () => void, onBack
       <div className="absolute bottom-[-10%] right-[-10%] w-[60%] h-[60%] bg-secondary/10 rounded-full blur-[100px] pointer-events-none"></div>
 
       <div className="w-full max-w-md relative z-10">
-        <button onClick={onBack} className="absolute -top-16 left-0 flex items-center gap-2 text-on-surface-variant hover:text-white transition-colors">
-          <ArrowLeft size={20} />
-          <span className="font-label text-sm font-semibold tracking-wider uppercase">Back</span>
-        </button>
+        <div className="absolute -top-16 left-0 right-0 flex items-center justify-between">
+          <button onClick={onBack} className="flex items-center gap-2 text-on-surface-variant hover:text-white transition-colors cursor-pointer">
+            <ArrowLeft size={20} />
+            <span className="font-label text-sm font-semibold tracking-wider uppercase">{t('profile.back')}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleLanguage}
+            className="h-9 px-3 rounded-full bg-surface-container-low/60 crystal-blur ghost-border flex items-center gap-1.5 text-slate-300 hover:text-white transition-all cursor-pointer font-label text-xs font-bold uppercase tracking-wider"
+          >
+            <Globe size={14} className="text-primary" />
+            <span>{language.toUpperCase()}</span>
+          </button>
+        </div>
 
         <div className="flex justify-center mb-12">
           <Logo className="text-white border-white" textClassName="text-3xl md:text-4xl" />
@@ -87,16 +101,16 @@ export default function Login({ onLogin, onBack }: { onLogin: () => void, onBack
 
         <div className="bg-surface-variant/40 crystal-blur ghost-border rounded-2xl p-8 shadow-2xl">
           <h1 className="font-headline font-extrabold text-3xl text-white mb-2">
-            {isSignUp ? 'Create an account' : 'Welcome back'}
+            {isSignUp ? t('login.createAccount') : t('login.welcomeBack')}
           </h1>
           <p className="text-on-surface-variant text-sm mb-8">
-            {isSignUp ? 'Sign up to start your luminous ledger journey.' : 'Enter your credentials to access your luminous ledger.'}
+            {isSignUp ? t('login.signUpDesc') : t('login.signInDesc')}
           </p>
 
           <form onSubmit={handleSubmit} className="space-y-5">
             {isSignUp && (
               <div className="space-y-2">
-                <label className="font-label text-xs font-bold uppercase tracking-widest text-on-surface-variant">Name</label>
+                <label className="font-label text-xs font-bold uppercase tracking-widest text-on-surface-variant">{t('profile.name')}</label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
                     <User className="text-on-surface-variant" size={18} />
@@ -114,7 +128,7 @@ export default function Login({ onLogin, onBack }: { onLogin: () => void, onBack
             )}
 
             <div className="space-y-2">
-              <label className="font-label text-xs font-bold uppercase tracking-widest text-on-surface-variant">Email</label>
+              <label className="font-label text-xs font-bold uppercase tracking-widest text-on-surface-variant">{t('profile.email')}</label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
                   <Mail className="text-on-surface-variant" size={18} />
@@ -131,7 +145,7 @@ export default function Login({ onLogin, onBack }: { onLogin: () => void, onBack
             </div>
 
             <div className="space-y-2">
-              <label className="font-label text-xs font-bold uppercase tracking-widest text-on-surface-variant">Password</label>
+              <label className="font-label text-xs font-bold uppercase tracking-widest text-on-surface-variant">{t('login.password')}</label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
                   <Lock className="text-on-surface-variant" size={18} />
@@ -158,12 +172,12 @@ export default function Login({ onLogin, onBack }: { onLogin: () => void, onBack
                   checked={rememberMe}
                   onChange={(e) => setRememberMe(e.target.checked)}
                 />
-                <span className="text-sm text-on-surface-variant group-hover:text-white transition-colors">Remember me</span>
+                <span className="text-sm text-on-surface-variant group-hover:text-white transition-colors">{t('login.rememberMe')}</span>
               </label>
               
               {!isSignUp && (
-                <button type="button" className="text-sm text-primary font-bold hover:underline">
-                  Forgot password?
+                <button type="button" className="text-sm text-primary font-bold hover:underline cursor-pointer">
+                  {t('login.forgotPassword')}
                 </button>
               )}
             </div>
@@ -172,21 +186,21 @@ export default function Login({ onLogin, onBack }: { onLogin: () => void, onBack
               <button 
                 type="submit" 
                 disabled={loading}
-                className="w-full py-4 rounded-xl bg-gradient-to-br from-primary to-primary-container text-on-primary font-headline font-extrabold text-lg tracking-tight shadow-[0_8px_24px_-8px_rgba(159,167,255,0.5)] hover:scale-[1.02] active:scale-95 transition-all duration-300 flex items-center justify-center gap-2 disabled:opacity-70 disabled:hover:scale-100"
+                className="w-full py-4 rounded-xl bg-gradient-to-br from-primary to-primary-container text-on-primary font-headline font-extrabold text-lg tracking-tight shadow-[0_8px_24px_-8px_rgba(159,167,255,0.5)] hover:scale-[1.02] active:scale-95 transition-all duration-300 flex items-center justify-center gap-2 disabled:opacity-70 disabled:hover:scale-100 cursor-pointer"
               >
-                {loading ? 'Processing...' : (isSignUp ? 'Create Account' : 'Sign In')} {!loading && <ArrowRight size={20} />}
+                {loading ? t('login.processing') : (isSignUp ? t('login.createAccount') : t('login.signInBtn'))} {!loading && <ArrowRight size={20} />}
               </button>
             </div>
           </form>
 
           <div className="mt-8 text-center">
             <p className="text-sm text-on-surface-variant">
-              {isSignUp ? 'Already have an account?' : "Don't have an account?"}{' '}
+              {isSignUp ? t('login.alreadyHaveAccount') : t('login.dontHaveAccount')}{' '}
               <button 
                 onClick={() => setIsSignUp(!isSignUp)}
-                className="text-primary font-bold hover:underline"
+                className="text-primary font-bold hover:underline cursor-pointer"
               >
-                {isSignUp ? 'Sign in' : 'Create one'}
+                {isSignUp ? t('login.signInBtn') : t('login.createOne')}
               </button>
             </p>
           </div>

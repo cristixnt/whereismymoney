@@ -1,8 +1,11 @@
-import { ArrowRight, PieChart, Shield, Zap } from 'lucide-react';
+import { ArrowRight, PieChart, Shield, Zap, Globe } from 'lucide-react';
 import { Logo } from '../components/Logo';
 import { motion } from 'motion/react';
+import { useLanguage } from '../context/LanguageContext';
 
 export default function Landing({ onLogin, onGetStarted }: { onLogin: () => void, onGetStarted: () => void }) {
+  const { language, toggleLanguage, t } = useLanguage();
+
   const containerVariants = {
     hidden: { opacity: 0 },
     visible: {
@@ -33,12 +36,22 @@ export default function Landing({ onLogin, onGetStarted }: { onLogin: () => void
         className="relative z-10 flex items-center justify-between px-6 py-6 max-w-7xl mx-auto"
       >
         <Logo className="text-white border-white" textClassName="text-xl md:text-2xl" />
-        <button 
-          onClick={onLogin}
-          className="text-white font-bold text-sm hover:text-primary transition-colors px-4 py-2"
-        >
-          Sign In
-        </button>
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={toggleLanguage}
+            className="h-9 px-3 rounded-full bg-surface-container-low/60 crystal-blur ghost-border flex items-center gap-1.5 text-slate-300 hover:text-white transition-all cursor-pointer font-label text-xs font-bold uppercase tracking-wider"
+          >
+            <Globe size={14} className="text-primary" />
+            <span>{language.toUpperCase()}</span>
+          </button>
+          <button 
+            onClick={onLogin}
+            className="text-white font-bold text-sm hover:text-primary transition-colors px-4 py-2 cursor-pointer"
+          >
+            {t('landing.signIn')}
+          </button>
+        </div>
       </motion.nav>
 
       {/* Hero Section */}
@@ -51,26 +64,26 @@ export default function Landing({ onLogin, onGetStarted }: { onLogin: () => void
         >
           <motion.div variants={itemVariants} className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-surface-variant/50 ghost-border mb-8">
             <span className="w-2 h-2 rounded-full bg-secondary animate-pulse"></span>
-            <span className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Welcome to the future of finance</span>
+            <span className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">{t('landing.badge')}</span>
           </motion.div>
           
           <motion.h1 variants={itemVariants} className="font-headline font-extrabold text-5xl md:text-7xl lg:text-8xl text-white tracking-tighter leading-[1.1] mb-6 max-w-4xl">
-            Master your money with <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary to-secondary italic pr-2">luminous</span> clarity.
+            {t('landing.hero1')} <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary to-secondary italic pr-2">{t('landing.heroHighlight')}</span>.
           </motion.h1>
           
           <motion.p variants={itemVariants} className="text-on-surface-variant text-lg md:text-xl max-w-2xl mb-12 leading-relaxed">
-            Track expenses, manage subscriptions, and build wealth with an interface designed for focus and precision.
+            {t('landing.heroDesc')}
           </motion.p>
           
           <motion.div variants={itemVariants} className="flex flex-col sm:flex-row gap-4 w-full sm:w-auto">
             <button 
               onClick={onGetStarted}
-              className="px-8 py-4 rounded-xl bg-gradient-to-br from-primary to-primary-container text-on-primary font-headline font-extrabold text-lg tracking-tight shadow-[0_8px_24px_-8px_rgba(159,167,255,0.5)] hover:scale-[1.02] active:scale-95 transition-all duration-300 flex items-center justify-center gap-2"
+              className="px-8 py-4 rounded-xl bg-gradient-to-br from-primary to-primary-container text-on-primary font-headline font-extrabold text-lg tracking-tight shadow-[0_8px_24px_-8px_rgba(159,167,255,0.5)] hover:scale-[1.02] active:scale-95 transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer"
             >
-              Start Your Journey <ArrowRight size={20} />
+              {t('landing.startJourney')} <ArrowRight size={20} />
             </button>
-            <button className="px-8 py-4 rounded-xl bg-surface-container-low/50 crystal-blur ghost-border text-white font-headline font-bold text-lg hover:bg-surface-container-high transition-all duration-300">
-              View Demo
+            <button className="px-8 py-4 rounded-xl bg-surface-container-low/50 crystal-blur ghost-border text-white font-headline font-bold text-lg hover:bg-surface-container-high transition-all duration-300 cursor-pointer">
+              {t('landing.viewDemo')}
             </button>
           </motion.div>
 

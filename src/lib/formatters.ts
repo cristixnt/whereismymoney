@@ -2,29 +2,8 @@ export const getUserCurrency = () => {
   return localStorage.getItem('user_currency') || 'USD';
 };
 
-export const formatCurrency = (amount: number | string, currency?: string) => {
-  const activeCurrency = currency || getUserCurrency();
-  const numericAmount = typeof amount === 'string' ? parseFloat(amount) : amount;
-  if (isNaN(numericAmount)) return new Intl.NumberFormat(undefined, { style: 'currency', currency: activeCurrency }).format(0);
-  
-  return new Intl.NumberFormat(undefined, {
-    style: 'currency',
-    currency: activeCurrency,
-  }).format(numericAmount);
-};
-
-export const formatCurrencyWithSign = (amount: number | string, isIncome: boolean, currency?: string) => {
-  const activeCurrency = currency || getUserCurrency();
-  const numericAmount = typeof amount === 'string' ? parseFloat(amount) : amount;
-  if (isNaN(numericAmount)) return new Intl.NumberFormat(undefined, { style: 'currency', currency: activeCurrency }).format(0);
-  
-  const formatted = new Intl.NumberFormat(undefined, {
-    style: 'currency',
-    currency: activeCurrency,
-    signDisplay: 'never' // We'll add our own sign
-  }).format(Math.abs(numericAmount));
-
-  return isIncome ? `+${formatted}` : `-${formatted}`;
+export const isPrivacyModeActive = () => {
+  return localStorage.getItem('privacy_mode') === 'true';
 };
 
 export const getCurrencySymbol = (currency?: string) => {
@@ -37,6 +16,38 @@ export const getCurrencySymbol = (currency?: string) => {
   return currencyPart ? currencyPart.value : '$';
 };
 
+export const formatCurrency = (amount: number | string, currency?: string, forceVisible = false) => {
+  const activeCurrency = currency || getUserCurrency();
+  if (!forceVisible && isPrivacyModeActive()) {
+    return `${getCurrencySymbol(activeCurrency)} ••••`;
+  }
+  const numericAmount = typeof amount === 'string' ? parseFloat(amount) : amount;
+  if (isNaN(numericAmount)) return new Intl.NumberFormat(undefined, { style: 'currency', currency: activeCurrency }).format(0);
+  
+  return new Intl.NumberFormat(undefined, {
+    style: 'currency',
+    currency: activeCurrency,
+  }).format(numericAmount);
+};
+
+export const formatCurrencyWithSign = (amount: number | string, isIncome: boolean, currency?: string, forceVisible = false) => {
+  const activeCurrency = currency || getUserCurrency();
+  if (!forceVisible && isPrivacyModeActive()) {
+    const sym = getCurrencySymbol(activeCurrency);
+    return isIncome ? `+${sym} ••••` : `-${sym} ••••`;
+  }
+  const numericAmount = typeof amount === 'string' ? parseFloat(amount) : amount;
+  if (isNaN(numericAmount)) return new Intl.NumberFormat(undefined, { style: 'currency', currency: activeCurrency }).format(0);
+  
+  const formatted = new Intl.NumberFormat(undefined, {
+    style: 'currency',
+    currency: activeCurrency,
+    signDisplay: 'never'
+  }).format(Math.abs(numericAmount));
+
+  return isIncome ? `+${formatted}` : `-${formatted}`;
+};
+
 export const getLocaleSeparators = () => {
   const parts = new Intl.NumberFormat().formatToParts(1000.1);
   let thousandSeparator = parts.find(part => part.type === 'group')?.value || ',';
@@ -47,4 +58,10 @@ export const getLocaleSeparators = () => {
   }
 
   return { thousandSeparator, decimalSeparator };
+};
+
+export const clearUserSessionStorage = () => {
+  localStorage.removeItem('user_currency');
+  localStorage.removeItem('user_avatar');
+  window.dispatchEvent(new Event('avatarUpdated'));
 };

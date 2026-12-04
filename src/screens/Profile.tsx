@@ -1,20 +1,41 @@
-import { useState, useEffect, useRef } from 'react';
-import { ArrowLeft, User, Bell, Shield, LogOut, ChevronRight, CreditCard, Save, X, Camera } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import {
+  ArrowLeft,
+  User,
+  Bell,
+  Shield,
+  LogOut,
+  ChevronRight,
+  CreditCard,
+  Save,
+  X,
+  Camera,
+  Globe,
+} from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import toast from 'react-hot-toast';
+import { useLanguage, Language } from '../context/LanguageContext';
 
-export default function Profile({ onBack, onLogout }: { onBack: () => void, onLogout: () => void }) {
+export default function Profile({
+  onBack,
+  onLogout,
+}: {
+  onBack: () => void;
+  onLogout: () => void;
+}) {
+  const { language, setLanguage, t } = useLanguage();
+
   const [isEditing, setIsEditing] = useState(false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [currency, setCurrency] = useState('USD');
   const [avatar, setAvatar] = useState<string | null>(null);
-  
+
   const [editName, setEditName] = useState('');
   const [editEmail, setEditEmail] = useState('');
   const [editCurrency, setEditCurrency] = useState('USD');
   const [editAvatar, setEditAvatar] = useState<string | null>(null);
-  
+
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -40,20 +61,23 @@ export default function Profile({ onBack, onLogout }: { onBack: () => void, onLo
   const fetchUserProfile = async () => {
     if (!supabase) return;
     try {
-      const { data: { user }, error } = await supabase.auth.getUser();
+      const {
+        data: { user },
+        error,
+      } = await supabase.auth.getUser();
       if (error) throw error;
-      
+
       if (user) {
         const userName = user.user_metadata?.full_name || 'User';
         const userEmail = user.email || '';
         const userCurrency = user.user_metadata?.currency || 'USD';
         const userAvatar = localStorage.getItem('user_avatar');
-        
+
         setName(userName);
         setEmail(userEmail);
         setCurrency(userCurrency);
         setAvatar(userAvatar);
-        
+
         setEditName(userName);
         setEditEmail(userEmail);
         setEditCurrency(userCurrency);
@@ -101,7 +125,7 @@ export default function Profile({ onBack, onLogout }: { onBack: () => void, onLo
         canvas.height = height;
         const ctx = canvas.getContext('2d');
         ctx?.drawImage(img, 0, 0, width, height);
-        
+
         const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
         setEditAvatar(dataUrl);
       };
@@ -114,21 +138,23 @@ export default function Profile({ onBack, onLogout }: { onBack: () => void, onLo
     if (!supabase) return;
     setSaving(true);
     try {
-      const updates: any = { data: { full_name: editName, currency: editCurrency } };
-      
+      const updates: any = {
+        data: { full_name: editName, currency: editCurrency, language },
+      };
+
       if (editEmail !== email) {
         updates.email = editEmail;
       }
 
       const { error } = await supabase.auth.updateUser(updates);
-      
+
       if (error) throw error;
 
       setName(editName);
       setEmail(editEmail);
       setCurrency(editCurrency);
       setAvatar(editAvatar);
-      
+
       localStorage.setItem('user_currency', editCurrency);
       if (editAvatar) {
         localStorage.setItem('user_avatar', editAvatar);
@@ -137,9 +163,9 @@ export default function Profile({ onBack, onLogout }: { onBack: () => void, onLo
         localStorage.removeItem('user_avatar');
         window.dispatchEvent(new Event('avatarUpdated'));
       }
-      
+
       setIsEditing(false);
-      
+
       if (editEmail !== email) {
         toast.success('Profile updated! Check your new email to confirm.');
       } else {
@@ -163,103 +189,159 @@ export default function Profile({ onBack, onLogout }: { onBack: () => void, onLo
   return (
     <div className="max-w-2xl mx-auto pb-10">
       <div className="flex items-center justify-between mb-8">
-        <button onClick={onBack} className="flex items-center gap-2 text-on-surface-variant hover:text-white transition-colors">
+        <button
+          onClick={onBack}
+          className="flex items-center gap-2 text-on-surface-variant hover:text-white transition-colors cursor-pointer"
+        >
           <ArrowLeft size={20} />
-          <span className="font-label text-sm font-semibold tracking-wider uppercase">Back</span>
+          <span className="font-label text-sm font-semibold tracking-wider uppercase">
+            {t('profile.back')}
+          </span>
         </button>
-        <h1 className="font-headline font-bold text-2xl tracking-tight">Profile</h1>
+        <h1 className="font-headline font-bold text-2xl tracking-tight">
+          {t('profile.title')}
+        </h1>
       </div>
 
       <div className="space-y-8">
         {/* User Info Card / Edit Form */}
         {loading ? (
-          <div className="bg-surface-variant/40 crystal-blur ghost-border rounded-2xl p-6 flex justify-center items-center h-32">
-            <span className="text-on-surface-variant">Loading profile...</span>
+          <div className="bg-surface-variant/40 crystal-blur ghost-border rounded-2xl p-6 flex items-center gap-6 animate-pulse">
+            <div className="w-20 h-20 rounded-full bg-surface-container-highest shrink-0" />
+            <div className="flex-1 space-y-3">
+              <div className="h-6 w-40 bg-surface-container-highest rounded-lg" />
+              <div className="h-4 w-56 bg-surface-container-highest rounded-lg" />
+              <div className="flex gap-2">
+                <div className="h-5 w-24 bg-surface-container-highest rounded-full" />
+                <div className="h-5 w-16 bg-surface-container-highest rounded-full" />
+              </div>
+            </div>
           </div>
         ) : isEditing ? (
           <section className="bg-surface-variant/40 crystal-blur ghost-border rounded-2xl p-6">
             <div className="flex items-center justify-between mb-6">
-              <h2 className="font-headline font-bold text-xl text-white">Edit Profile</h2>
-              <button onClick={handleCancel} className="text-on-surface-variant hover:text-white transition-colors">
+              <h2 className="font-headline font-bold text-xl text-white">
+                {t('profile.editProfile')}
+              </h2>
+              <button
+                onClick={handleCancel}
+                className="text-on-surface-variant hover:text-white transition-colors cursor-pointer"
+              >
                 <X size={20} />
               </button>
             </div>
-            
+
             <div className="space-y-4">
               <div className="flex flex-col items-center mb-6">
                 <div className="relative group">
                   <div className="w-24 h-24 rounded-full bg-surface-bright flex items-center justify-center overflow-hidden ghost-border shrink-0">
                     {editAvatar ? (
-                      <img src={editAvatar} alt="Profile" className="w-full h-full object-cover" />
+                      <img
+                        src={editAvatar}
+                        alt="Profile"
+                        className="w-full h-full object-cover"
+                      />
                     ) : (
                       <User className="text-primary" size={40} />
                     )}
                   </div>
-                  <button 
+                  <button
                     onClick={() => fileInputRef.current?.click()}
                     className="absolute inset-0 bg-black/50 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
                   >
                     <Camera className="text-white" size={24} />
                   </button>
-                  <input 
-                    type="file" 
-                    ref={fileInputRef} 
-                    onChange={handleImageUpload} 
-                    accept="image/*" 
-                    className="hidden" 
+                  <input
+                    type="file"
+                    ref={fileInputRef}
+                    onChange={handleImageUpload}
+                    accept="image/*"
+                    className="hidden"
                   />
                 </div>
-                <span className="text-xs text-on-surface-variant mt-2">Click to change photo</span>
+                <span className="text-xs text-on-surface-variant mt-2">
+                  {t('profile.clickChangePhoto')}
+                </span>
               </div>
 
               <div>
-                <label className="block font-label text-xs font-bold uppercase tracking-widest text-on-surface-variant mb-2">Name</label>
-                <input 
-                  type="text" 
+                <label className="block font-label text-xs font-bold uppercase tracking-widest text-on-surface-variant mb-2">
+                  {t('profile.name')}
+                </label>
+                <input
+                  type="text"
                   value={editName}
                   onChange={(e) => setEditName(e.target.value)}
                   className="w-full bg-surface-container-low/50 border border-outline-variant/30 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-primary/50 transition-colors"
                 />
               </div>
               <div>
-                <label className="block font-label text-xs font-bold uppercase tracking-widest text-on-surface-variant mb-2">Email</label>
-                <input 
-                  type="email" 
+                <label className="block font-label text-xs font-bold uppercase tracking-widest text-on-surface-variant mb-2">
+                  {t('profile.email')}
+                </label>
+                <input
+                  type="email"
                   value={editEmail}
                   onChange={(e) => setEditEmail(e.target.value)}
                   className="w-full bg-surface-container-low/50 border border-outline-variant/30 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-primary/50 transition-colors"
                 />
               </div>
-              <div>
-                <label className="block font-label text-xs font-bold uppercase tracking-widest text-on-surface-variant mb-2">Preferred Currency</label>
-                <select 
-                  value={editCurrency}
-                  onChange={(e) => setEditCurrency(e.target.value)}
-                  className="w-full bg-surface-container-low/50 border border-outline-variant/30 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-primary/50 transition-colors appearance-none"
-                >
-                  {currencies.map(c => (
-                    <option key={c.code} value={c.code} className="bg-surface-container-high text-white">
-                      {c.label}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block font-label text-xs font-bold uppercase tracking-widest text-on-surface-variant mb-2">
+                    {t('profile.preferredCurrency')}
+                  </label>
+                  <select
+                    value={editCurrency}
+                    onChange={(e) => setEditCurrency(e.target.value)}
+                    className="w-full bg-surface-container-low/50 border border-outline-variant/30 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-primary/50 transition-colors appearance-none"
+                  >
+                    {currencies.map((c) => (
+                      <option
+                        key={c.code}
+                        value={c.code}
+                        className="bg-surface-container-high text-white"
+                      >
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-label text-xs font-bold uppercase tracking-widest text-on-surface-variant mb-2">
+                    {t('profile.language')}
+                  </label>
+                  <select
+                    value={language}
+                    onChange={(e) => setLanguage(e.target.value as Language)}
+                    className="w-full bg-surface-container-low/50 border border-outline-variant/30 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-primary/50 transition-colors appearance-none"
+                  >
+                    <option value="es" className="bg-surface-container-high text-white">
+                      Español (ES)
                     </option>
-                  ))}
-                </select>
+                    <option value="en" className="bg-surface-container-high text-white">
+                      English (EN)
+                    </option>
+                  </select>
+                </div>
               </div>
-              
+
               <div className="pt-4 flex justify-end gap-3">
-                <button 
+                <button
                   onClick={handleCancel}
                   disabled={saving}
-                  className="px-6 py-3 rounded-xl bg-surface-container-high text-white font-headline font-bold hover:bg-surface-bright transition-colors disabled:opacity-50"
+                  className="px-6 py-3 rounded-xl bg-surface-container-high text-white font-headline font-bold hover:bg-surface-bright transition-colors disabled:opacity-50 cursor-pointer"
                 >
-                  Cancel
+                  {t('add.cancel')}
                 </button>
-                <button 
+                <button
                   onClick={handleSave}
                   disabled={saving}
-                  className="flex items-center gap-2 px-6 py-3 rounded-xl bg-primary text-on-primary font-headline font-bold hover:bg-primary/90 transition-colors disabled:opacity-50"
+                  className="flex items-center gap-2 px-6 py-3 rounded-xl bg-primary text-on-primary font-headline font-bold hover:bg-primary/90 transition-colors disabled:opacity-50 cursor-pointer"
                 >
                   <Save size={18} />
-                  {saving ? 'Saving...' : 'Save Changes'}
+                  {saving ? t('add.saving') : t('add.saveChanges')}
                 </button>
               </div>
             </div>
@@ -276,85 +358,124 @@ export default function Profile({ onBack, onLogout }: { onBack: () => void, onLo
             <div className="flex-1">
               <h2 className="font-headline font-extrabold text-2xl text-white">{name}</h2>
               <p className="text-on-surface-variant text-sm mt-1">{email}</p>
-              <div className="flex items-center gap-2 mt-3">
+              <div className="flex flex-wrap items-center gap-2 mt-3">
                 <div className="inline-flex items-center gap-1 bg-secondary/10 text-secondary px-3 py-1 rounded-full text-xs font-bold uppercase tracking-widest">
-                  Pro Member
+                  {t('profile.proMember')}
                 </div>
                 <div className="inline-flex items-center gap-1 bg-surface-container-high text-on-surface-variant px-3 py-1 rounded-full text-xs font-bold uppercase tracking-widest">
                   {currency}
                 </div>
+                <div className="inline-flex items-center gap-1 bg-primary/15 text-primary px-3 py-1 rounded-full text-xs font-bold uppercase tracking-widest">
+                  {language === 'es' ? 'Español' : 'English'}
+                </div>
               </div>
             </div>
-            <button 
+            <button
               onClick={() => setIsEditing(true)}
-              className="px-4 py-2 rounded-lg bg-surface-container-high text-white font-semibold text-sm hover:bg-surface-bright transition-colors ghost-border"
+              className="px-4 py-2 rounded-lg bg-surface-container-high text-white font-semibold text-sm hover:bg-surface-bright transition-colors ghost-border cursor-pointer"
             >
-              Edit
+              {t('bills.edit')}
             </button>
           </section>
         )}
 
         {/* Settings List */}
         <section className="space-y-4">
-          <h3 className="font-label text-xs font-bold uppercase tracking-widest text-on-surface-variant ml-2">Account Settings</h3>
+          <h3 className="font-label text-xs font-bold uppercase tracking-widest text-on-surface-variant ml-2">
+            {t('profile.accountSettings')}
+          </h3>
           <div className="bg-surface-container-low/60 crystal-blur rounded-2xl overflow-hidden ghost-border">
             <div className="divide-y divide-outline-variant/20">
-              
-              <button 
+              {/* Quick Language Switch Row */}
+              <div className="w-full flex items-center justify-between p-5 hover:bg-surface-container-high transition-colors">
+                <div className="flex items-center gap-4">
+                  <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center text-primary">
+                    <Globe size={20} />
+                  </div>
+                  <span className="font-body font-semibold text-white">
+                    {t('profile.language')}
+                  </span>
+                </div>
+                <div className="flex bg-surface-container-high p-1 rounded-lg ghost-border">
+                  {(['es', 'en'] as const).map((lang) => (
+                    <button
+                      key={lang}
+                      type="button"
+                      onClick={() => setLanguage(lang)}
+                      className={`px-3 py-1 rounded-md text-xs font-bold uppercase transition-colors cursor-pointer ${
+                        language === lang
+                          ? 'bg-primary text-on-primary'
+                          : 'text-on-surface-variant hover:text-white'
+                      }`}
+                    >
+                      {lang === 'es' ? 'Español' : 'English'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <button
                 onClick={() => setIsEditing(true)}
-                className="w-full flex items-center justify-between p-5 hover:bg-surface-container-high transition-colors group"
+                className="w-full flex items-center justify-between p-5 hover:bg-surface-container-high transition-colors group cursor-pointer"
               >
                 <div className="flex items-center gap-4">
                   <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary/20 transition-colors">
                     <User size={20} />
                   </div>
-                  <span className="font-body font-semibold text-white">Personal Information</span>
+                  <span className="font-body font-semibold text-white">
+                    {t('profile.personalInfo')}
+                  </span>
                 </div>
                 <ChevronRight className="text-on-surface-variant" size={20} />
               </button>
 
-              <button className="w-full flex items-center justify-between p-5 hover:bg-surface-container-high transition-colors group">
+              <button className="w-full flex items-center justify-between p-5 hover:bg-surface-container-high transition-colors group cursor-pointer">
                 <div className="flex items-center gap-4">
                   <div className="w-10 h-10 rounded-full bg-secondary/10 flex items-center justify-center text-secondary group-hover:bg-secondary/20 transition-colors">
                     <CreditCard size={20} />
                   </div>
-                  <span className="font-body font-semibold text-white">Billing & Subscriptions</span>
+                  <span className="font-body font-semibold text-white">
+                    {t('profile.billingSubs')}
+                  </span>
                 </div>
                 <ChevronRight className="text-on-surface-variant" size={20} />
               </button>
 
-              <button className="w-full flex items-center justify-between p-5 hover:bg-surface-container-high transition-colors group">
+              <button className="w-full flex items-center justify-between p-5 hover:bg-surface-container-high transition-colors group cursor-pointer">
                 <div className="flex items-center gap-4">
                   <div className="w-10 h-10 rounded-full bg-tertiary/10 flex items-center justify-center text-tertiary group-hover:bg-tertiary/20 transition-colors">
                     <Bell size={20} />
                   </div>
-                  <span className="font-body font-semibold text-white">Notifications</span>
+                  <span className="font-body font-semibold text-white">
+                    {t('profile.notifications')}
+                  </span>
                 </div>
                 <ChevronRight className="text-on-surface-variant" size={20} />
               </button>
 
-              <button className="w-full flex items-center justify-between p-5 hover:bg-surface-container-high transition-colors group">
+              <button className="w-full flex items-center justify-between p-5 hover:bg-surface-container-high transition-colors group cursor-pointer">
                 <div className="flex items-center gap-4">
                   <div className="w-10 h-10 rounded-full bg-indigo-400/10 flex items-center justify-center text-indigo-400 group-hover:bg-indigo-400/20 transition-colors">
                     <Shield size={20} />
                   </div>
-                  <span className="font-body font-semibold text-white">Security & Privacy</span>
+                  <span className="font-body font-semibold text-white">
+                    {t('profile.securityPrivacy')}
+                  </span>
                 </div>
                 <ChevronRight className="text-on-surface-variant" size={20} />
               </button>
-
             </div>
           </div>
         </section>
 
         {/* Logout */}
         <section className="pt-4">
-          <button 
+          <button
             onClick={onLogout}
-            className="w-full flex items-center justify-center gap-2 py-4 rounded-xl bg-error-dim/10 text-error-dim font-headline font-bold text-lg hover:bg-error-dim/20 active:scale-95 transition-all duration-300 ghost-border"
+            className="w-full flex items-center justify-center gap-2 py-4 rounded-xl bg-error-dim/10 text-error-dim font-headline font-bold text-lg hover:bg-error-dim/20 active:scale-95 transition-all duration-300 ghost-border cursor-pointer"
           >
             <LogOut size={20} />
-            Sign Out
+            {t('profile.signOut')}
           </button>
         </section>
       </div>
